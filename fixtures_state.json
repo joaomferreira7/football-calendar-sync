@@ -175,14 +175,6 @@
     "competition": "zz-Liga Portugal 2 Meu Super 26/27",
     "colorId": "11"
   },
-  "zz-12278412": {
-    "date": "2026-11-29T11:00:00+00:00",
-    "event_id": "j99r01legfchsr4legbbs05dts",
-    "home": "FC Penafiel",
-    "away": "Benfica",
-    "competition": "zz-Liga Portugal 2 Meu Super 26/27",
-    "colorId": "11"
-  },
   "zz-12278336": {
     "date": "2027-05-16T00:00:00+01:00",
     "event_id": "8s6h7fjq98muddp01b2pbvtkb0",
@@ -356,14 +348,6 @@
     "event_id": "8dsnnf7vlqu9cahke5mfi0hbj4",
     "home": "Sporting",
     "away": "Marítimo",
-    "competition": "zz-Liga Portugal Betclic 26/27",
-    "colorId": "2"
-  },
-  "zz-12278133": {
-    "date": "2026-11-29T20:30:00+00:00",
-    "event_id": "d1v4slcvbnqe5spqhjbvq1bkq0",
-    "home": "FC Porto",
-    "away": "Sporting",
     "competition": "zz-Liga Portugal Betclic 26/27",
     "colorId": "2"
   },
