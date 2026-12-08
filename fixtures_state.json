@@ -167,14 +167,6 @@
     "competition": "zz-Liga Portugal 2 Meu Super 26/27",
     "colorId": "11"
   },
-  "zz-12278493": {
-    "date": "2026-12-05T11:00:00+00:00",
-    "event_id": "tbvt73v49rpl0poe0bknfs9u14",
-    "home": "CD Tondela",
-    "away": "FC Penafiel",
-    "competition": "zz-Liga Portugal 2 Meu Super 26/27",
-    "colorId": "11"
-  },
   "zz-12278336": {
     "date": "2027-05-16T00:00:00+01:00",
     "event_id": "8s6h7fjq98muddp01b2pbvtkb0",
@@ -343,14 +335,6 @@
     "competition": "zz-Liga Portugal Betclic 26/27",
     "colorId": "2"
   },
-  "zz-12278264": {
-    "date": "2026-12-04T20:15:00+00:00",
-    "event_id": "8dsnnf7vlqu9cahke5mfi0hbj4",
-    "home": "Sporting",
-    "away": "Marítimo",
-    "competition": "zz-Liga Portugal Betclic 26/27",
-    "colorId": "2"
-  },
   "zz-12624704": {
     "date": "2027-01-27T20:00:00+00:00",
     "colorId": "2",
@@ -365,14 +349,6 @@
     "event_id": "icd4k529otm4dv0k9fghiiphrg",
     "home": "Sporting",
     "away": "Barcelona",
-    "competition": "zz-UEFA Champions League 26/27"
-  },
-  "zz-12624784": {
-    "date": "2026-12-08T20:00:00+00:00",
-    "colorId": "2",
-    "event_id": "4oos5gabrthkjh7enj5bjkncgg",
-    "home": "Roma",
-    "away": "Sporting",
     "competition": "zz-UEFA Champions League 26/27"
   },
   "zz-12209944": {
