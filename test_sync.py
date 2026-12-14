@@ -231,3 +231,83 @@ def test_does_not_delete_events_of_team_whose_scraping_failed():
     service.events().delete.assert_called_once_with(calendarId=sync.CALENDAR_ID, eventId="evt-sp")
     assert "zz-1" not in result
     assert result["zz-2"]["event_id"] == "evt-pf"
+
+
+def test_new_events_are_created_in_family_calendar_and_recorded_in_state():
+    service = make_service(insert_id="evt_123")
+
+    state = sync.sync([make_match("m1", "2026-03-22T21:15:00Z")], {}, service)
+
+    assert service.events.return_value.insert.call_args.kwargs["calendarId"] == sync.CALENDAR_ID
+    assert state["m1"]["calendar_id"] == sync.CALENDAR_ID
+
+
+def test_migrates_legacy_events_to_family_calendar_without_recreating():
+    service = make_service()
+    matches = [make_match("m1", "2026-03-22T21:15:00Z")]
+    state = {"m1": {"date": "2026-03-22T21:15:00Z", "colorId": "10", "event_id": "evt_old",
+                    "home": "Sporting", "away": "SL Benfica", "competition": "zz-Liga"}}
+
+    sync.sync(matches, state, service)
+
+    service.events.return_value.move.assert_called_once_with(
+        calendarId=sync.LEGACY_CALENDAR_ID, eventId="evt_old", destination=sync.CALENDAR_ID)
+    service.events.return_value.insert.assert_not_called()
+    assert state["m1"]["event_id"] == "evt_old"
+    assert state["m1"]["calendar_id"] == sync.CALENDAR_ID
+
+
+def test_does_not_move_events_already_in_family_calendar():
+    service = make_service()
+    matches = [make_match("m1", "2026-03-22T21:15:00Z")]
+    state = {"m1": {"calendar_id": sync.CALENDAR_ID, "date": "2026-03-22T21:15:00Z",
+                    "colorId": "10", "event_id": "evt_1", "home": "Sporting",
+                    "away": "SL Benfica", "competition": "zz-Liga"}}
+
+    sync.sync(matches, state, service)
+
+    service.events.return_value.move.assert_not_called()
+
+
+def test_failed_move_leaves_event_untouched_for_next_run():
+    # Ex: Service Account ainda sem acesso ao calendário Família (403).
+    service = make_service()
+    service.events.return_value.move.return_value.execute.side_effect = http_error(403)
+    matches = [make_match("m1", "2026-04-01T20:00:00Z")]  # data mudou
+    state = {"m1": {"date": "2026-03-22T21:15:00Z", "colorId": "10", "event_id": "evt_old",
+                    "home": "Sporting", "away": "SL Benfica", "competition": "zz-Liga"},
+             "m2": {"date": "2026-03-29T21:15:00Z", "colorId": "10", "event_id": "evt_gone",
+                    "home": "Sporting", "away": "FC Porto", "competition": "zz-Liga"}}
+
+    result = sync.sync(matches, state, service)
+
+    service.events.return_value.update.assert_not_called()
+    service.events.return_value.insert.assert_not_called()
+    service.events.return_value.delete.assert_not_called()
+    assert "calendar_id" not in result["m1"]
+    assert "m2" in result
+
+
+def test_event_missing_from_legacy_calendar_is_recreated_in_family_calendar():
+    service = make_service(insert_id="evt_new")
+    service.events.return_value.move.return_value.execute.side_effect = http_error(404)
+    matches = [make_match("m1", "2026-03-22T21:15:00Z")]
+    state = {"m1": {"date": "2026-03-22T21:15:00Z", "colorId": "10", "event_id": "evt_old",
+                    "home": "Sporting", "away": "SL Benfica", "competition": "zz-Liga"}}
+
+    result = sync.sync(matches, state, service)
+
+    assert result["m1"]["event_id"] == "evt_new"
+    assert result["m1"]["calendar_id"] == sync.CALENDAR_ID
+
+
+def test_check_calendar_access_fails_without_permission():
+    service = MagicMock()
+    service.calendars.return_value.get.return_value.execute.side_effect = http_error(404)
+
+    try:
+        sync.check_calendar_access(service)
+    except RuntimeError as e:
+        assert sync.CALENDAR_ID in str(e)
+    else:
+        raise AssertionError("devia ter falhado")

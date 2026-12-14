@@ -244,6 +244,17 @@ Cria um calendário dedicado no Google Calendar, partilha-o com a service accoun
 CALENDAR_ID = "c_abc123xyz@group.calendar.google.com"
 ```
 
+Atualmente os eventos vão para o calendário **Família** do Google Family, para aparecerem
+a todos os membros da família. O ID está em Definições → Família → "Integrar calendário",
+e a service account tem de estar em "Partilhar com pessoas específicas" com "Fazer
+alterações aos eventos".
+
+Ao mudar `CALENDAR_ID`, os eventos que já existem **não são duplicados**:
+`migrate_calendar()` move-os (`events.move`, que mantém o `event_id`) do calendário onde
+estavam (o `calendar_id` guardado no estado, ou `LEGACY_CALENDAR_ID` para entradas antigas)
+para o novo. Se o move falhar (ex: falta de permissões), esse jogo fica intocado e a
+próxima execução volta a tentar.
+
 ### Mudar a duração estimada dos jogos
 
 ```python

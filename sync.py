@@ -92,7 +92,16 @@ STATE_FILE = "fixtures_state.json"
 # calendário da própria Service Account (que não é visível para ti), não ao
 # teu calendário pessoal. Usa o ID do calendário que partilhaste (Fase 2.4):
 # para um Google Calendar pessoal, o ID é o teu próprio email da Google.
-CALENDAR_ID = "joaof89036@gmail.com"
+#
+# Calendário "Família" do Google Family: os eventos aqui aparecem a todos os
+# membros da família. A Service Account tem de ter acesso a ele ("Fazer
+# alterações aos eventos" nas definições de partilha do calendário).
+CALENDAR_ID = "family05795068960704501828@group.calendar.google.com"
+
+# Calendário onde os eventos eram criados antes de passarem para o Família.
+# Entradas do fixtures_state.json sem "calendar_id" estão neste calendário e
+# são movidas para CALENDAR_ID por migrate_calendar() na próxima execução.
+LEGACY_CALENDAR_ID = "joaof89036@gmail.com"
 
 # ---------------------------------------------------------------------------
 # Autenticação Google Calendar
@@ -283,6 +292,59 @@ def delete_calendar_event(service, event_id: str, match_id: str):
 # Lógica de sincronização principal
 # ---------------------------------------------------------------------------
 
+def check_calendar_access(service):
+    """Falha cedo se a Service Account não tiver acesso a CALENDAR_ID.
+
+    Sem isto, a falta de partilha apareceria como 404 em cada operação, e
+    migrate_calendar() confundiria esse 404 com "evento já não existe",
+    esquecendo eventos que continuam no calendário antigo (e que seriam
+    depois duplicados).
+    """
+    try:
+        service.calendars().get(calendarId=CALENDAR_ID).execute()
+    except HttpError as e:
+        raise RuntimeError(
+            f"Sem acesso ao calendário {CALENDAR_ID} (HTTP {e.resp.status}). Partilha-o com a "
+            "Service Account com a permissão 'Fazer alterações aos eventos'."
+        ) from e
+
+
+def migrate_calendar(state: dict, service) -> set:
+    """Move para CALENDAR_ID os eventos que estão noutro calendário (ex:
+    depois de mudar CALENDAR_ID). events.move mantém o event_id, por isso
+    não há duplicados nem eventos recriados.
+
+    Devolve os ids de jogo que não foi possível mover nesta execução: sync()
+    deixa-os em paz (atualizar/apagar em CALENDAR_ID daria 404 e levaria a
+    recriar o evento, ficando duplicado no calendário antigo). A próxima
+    execução volta a tentar.
+    """
+    not_migrated = set()
+    for mid, entry in list(state.items()):
+        source = entry.get("calendar_id", LEGACY_CALENDAR_ID)
+        if source == CALENDAR_ID:
+            continue
+        try:
+            service.events().move(
+                calendarId=source, eventId=entry["event_id"], destination=CALENDAR_ID
+            ).execute()
+            entry["calendar_id"] = CALENDAR_ID
+            log.info("📦 MOVIDO   match_id=%s event_id=%s → %s", mid, entry["event_id"], CALENDAR_ID)
+        except HttpError as e:
+            if e.resp.status in (404, 410):
+                # O evento já não existe no calendário antigo: esquece-o,
+                # e sync() cria-o de novo em CALENDAR_ID se o jogo ainda vier.
+                log.warning("Evento %s não encontrado em %s — será recriado", entry["event_id"], source)
+                del state[mid]
+            else:
+                log.error("Erro ao mover evento do jogo %s: %s", mid, e)
+                not_migrated.add(mid)
+        except Exception as e:
+            log.error("Erro ao mover evento do jogo %s: %s", mid, e)
+            not_migrated.add(mid)
+    return not_migrated
+
+
 def sync(matches: list, state: dict, service, failed_teams: set = frozenset()) -> dict:
     """
     Compara os jogos obtidos com o estado guardado e sincroniza o Google Calendar.
@@ -297,12 +359,17 @@ def sync(matches: list, state: dict, service, failed_teams: set = frozenset()) -
     cancelados, por isso os seus eventos não são removidos — ficam para a
     próxima execução decidir.
     """
+    not_migrated = migrate_calendar(state, service)
+
     api_match_ids = set()
     created = updated = deleted = skipped = 0
 
     for match in matches:
         mid = str(match["id"])
         api_match_ids.add(mid)
+        if mid in not_migrated:
+            skipped += 1
+            continue
         new_date = match["utcDate"]
         status = match["status"]
 
@@ -318,6 +385,7 @@ def sync(matches: list, state: dict, service, failed_teams: set = frozenset()) -
             try:
                 event_id = create_calendar_event(service, match)
                 state[mid] = {
+                    "calendar_id": CALENDAR_ID,
                     "date": new_date,
                     "colorId": new_color,
                     "event_id": event_id,
@@ -342,6 +410,7 @@ def sync(matches: list, state: dict, service, failed_teams: set = frozenset()) -
                     try:
                         event_id = create_calendar_event(service, match)
                         state[mid]["event_id"] = event_id
+                        state[mid]["calendar_id"] = CALENDAR_ID
                         state[mid]["date"] = new_date
                         state[mid]["colorId"] = new_color
                         created += 1
@@ -358,6 +427,8 @@ def sync(matches: list, state: dict, service, failed_teams: set = frozenset()) -
     kept = 0
     for mid in list(state.keys()):
         if mid not in api_match_ids:
+            if mid in not_migrated:
+                continue
             if {state[mid].get("home"), state[mid].get("away")} & failed_teams:
                 kept += 1
                 continue
@@ -394,6 +465,7 @@ def main():
     # 1. Autenticar Google Calendar
     log.info("A autenticar na Google Calendar API...")
     service = get_calendar_service()
+    check_calendar_access(service)
 
     # 2. Carregar estado anterior
     state = load_state()
