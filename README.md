@@ -1,6 +1,7 @@
 # football-calendar-sync
 
-Sincroniza automaticamente os jogos do **Sporting CP** e do **FC Penafiel** com o Google
+Sincroniza automaticamente os jogos do **Sporting CP**, do **FC Penafiel** e do
+**Manchester United** com o Google
 Calendar. Sempre que um jogo é agendado (normalmente 10–15 dias antes), é criado um evento
 no calendário. Se o horário mudar, o evento é atualizado. Se o jogo for cancelado, o evento
 é removido.
@@ -86,7 +87,10 @@ precisa de saber que os dados vêm de scraping — trata todos os jogos da mesma
 
 Cada equipa em `TEAMS` é isolada num try/except em `fetch_matches()` — se o zerozero.pt
 mudar a estrutura da página e partir o scraping de uma equipa, isso não impede a
-sincronização das outras.
+sincronização das outras. Os eventos de uma equipa cujo pedido falhou (ex: timeout) **não
+são removidos** nessa execução — os jogos dela não vieram por erro, não por terem sido
+cancelados. Um jogo entre duas equipas seguidas (ex: Sporting vs Manchester
+United) só é sincronizado uma vez, com a cor da equipa que aparece primeiro em `TEAMS`.
 
 ### Seguir outra equipa
 
@@ -95,19 +99,25 @@ TEAMS = [
     {
         "nome": "Sporting",
         "url": "https://www.zerozero.pt/equipa/sporting/jogos",
-        "colorId": "10",
+        "colorId": "2",
     },
     {
         "nome": "FC Penafiel",
         "url": "https://www.zerozero.pt/equipa/fc-penafiel/30/jogos",
-        "colorId": "5",
+        "colorId": "11",
+    },
+    {
+        "nome": "Manchester United",
+        "url": "https://www.zerozero.pt/equipa/manchester-united/jogos",
+        "colorId": "6",
     },
 ]
 ```
 
 Para encontrar o URL certo de outra equipa, pesquisa-a em zerozero.pt/pesquisa — várias
 entidades podem ter nomes parecidos (ex: existem vários "Penafiel"), por isso confirma que
-o URL aponta à equipa certa antes de o usares. `colorId` é a cor do Google Calendar (1–11,
+o URL aponta à equipa certa antes de o usares (ex: `equipa/manchester-united/22/jogos`
+redireciona para o União da Madeira — o URL certo do United é sem ID). `colorId` é a cor do Google Calendar (1–11,
 ver tabela em `sync.py`) usada em todos os jogos dessa equipa.
 
 ### Se o scraping deixar de funcionar

@@ -1,6 +1,7 @@
 """
 football-calendar-sync
-Sincroniza os jogos do Sporting CP e do FC Penafiel (todas as competições
+Sincroniza os jogos do Sporting CP, do FC Penafiel e do Manchester United
+(todas as competições
 oficiais listadas na respetiva página do zerozero.pt) com o Google Calendar,
 detetando novos jogos e alterações de horário.
 
@@ -66,7 +67,12 @@ TEAMS = [
     {
         "nome": "FC Penafiel",
         "url": "https://www.zerozero.pt/equipa/fc-penafiel/30/jogos",
-        "colorId": "11",  # banana
+        "colorId": "11",  # tomate
+    },
+    {
+        "nome": "Manchester United",
+        "url": "https://www.zerozero.pt/equipa/manchester-united/jogos",
+        "colorId": "6",  # tangerina
     },
 ]
 
@@ -116,25 +122,40 @@ def get_calendar_service():
 # zerozero.pt
 # ---------------------------------------------------------------------------
 
-def fetch_matches() -> list:
+def fetch_matches() -> tuple[list, set]:
     """Vai buscar os próximos jogos das equipas configuradas em TEAMS. Cada
     equipa é isolada num try/except — se o zerozero.pt mudar de estrutura e
     partir o scraping de uma equipa, isso não deve impedir a sincronização
     dos jogos das outras.
+
+    Devolve (jogos, equipas_falhadas): o nome de cada equipa cujo pedido
+    falhou vai em equipas_falhadas, para que sync() não apague os eventos
+    dessa equipa só porque os jogos dela não vieram nesta execução.
+
+    Um jogo entre duas equipas seguidas (ex: Sporting vs Manchester United)
+    aparece nas páginas de ambas com o mesmo id. Fica só a primeira
+    ocorrência — a cor é a da equipa que vem primeiro em TEAMS — para não
+    haver ids duplicados a alternar a cor do evento em cada execução.
     """
     matches = []
+    seen_ids = set()
+    failed_teams = set()
     for equipa in TEAMS:
         try:
-            matches.extend(
-                zerozero_scraper.fetch_team_matches(
-                    equipa["nome"], equipa["url"], equipa["colorId"]
-                )
+            team_matches = zerozero_scraper.fetch_team_matches(
+                equipa["nome"], equipa["url"], equipa["colorId"]
             )
+            for match in team_matches:
+                if match["id"] not in seen_ids:
+                    seen_ids.add(match["id"])
+                    matches.append(match)
         except requests.exceptions.RequestException as e:
             log.error("zerozero.pt: erro ao ir buscar jogos de %s: %s", equipa["nome"], e)
+            failed_teams.add(equipa["nome"])
         except Exception as e:
             log.error("zerozero.pt: erro inesperado ao processar %s: %s", equipa["nome"], e)
-    return matches
+            failed_teams.add(equipa["nome"])
+    return matches, failed_teams
 
 
 # ---------------------------------------------------------------------------
@@ -262,7 +283,7 @@ def delete_calendar_event(service, event_id: str, match_id: str):
 # Lógica de sincronização principal
 # ---------------------------------------------------------------------------
 
-def sync(matches: list, state: dict, service) -> dict:
+def sync(matches: list, state: dict, service, failed_teams: set = frozenset()) -> dict:
     """
     Compara os jogos obtidos com o estado guardado e sincroniza o Google Calendar.
 
@@ -270,6 +291,11 @@ def sync(matches: list, state: dict, service) -> dict:
     - Novo jogo encontrado       → cria evento + guarda no estado
     - Horário alterado           → atualiza evento
     - Jogo cancelado/desapareceu → remove evento + limpa estado
+
+    failed_teams: nomes (como em TEAMS) das equipas cujo scraping falhou
+    nesta execução. Os jogos delas não vieram por erro, não por terem sido
+    cancelados, por isso os seus eventos não são removidos — ficam para a
+    próxima execução decidir.
     """
     api_match_ids = set()
     created = updated = deleted = skipped = 0
@@ -329,8 +355,12 @@ def sync(matches: list, state: dict, service) -> dict:
             skipped += 1
 
     # Jogos que desapareceram da fonte (cancelados ou adiados indefinidamente)
+    kept = 0
     for mid in list(state.keys()):
         if mid not in api_match_ids:
+            if {state[mid].get("home"), state[mid].get("away")} & failed_teams:
+                kept += 1
+                continue
             try:
                 delete_calendar_event(service, state[mid]["event_id"], mid)
                 deleted += 1
@@ -340,6 +370,12 @@ def sync(matches: list, state: dict, service) -> dict:
                 # execução tenta remover o evento outra vez, em vez de
                 # ficar órfão no calendário para sempre.
                 log.error("Erro ao remover evento para jogo %s: %s", mid, e)
+
+    if kept:
+        log.warning(
+            "%d evento(s) de %s mantido(s) sem verificação porque o zerozero.pt falhou para essa(s) equipa(s)",
+            kept, ", ".join(sorted(failed_teams)),
+        )
 
     log.info(
         "Sincronização concluída — ✅ criados: %d | 🔄 atualizados: %d | 🗑️  removidos: %d | ⏭️  ignorados: %d",
@@ -365,7 +401,7 @@ def main():
 
     # 3. Ir buscar jogos ao zerozero.pt
     log.info("A ir buscar jogos ao zerozero.pt...")
-    matches = fetch_matches()
+    matches, failed_teams = fetch_matches()
     log.info("Total de jogos obtidos: %d", len(matches))
 
     if not matches:
@@ -379,7 +415,7 @@ def main():
     # (o que evitaria duplicados na próxima execução).
     log.info("A sincronizar com o Google Calendar...")
     try:
-        sync(matches, state, service)
+        sync(matches, state, service, failed_teams)
     finally:
         save_state(state)
 

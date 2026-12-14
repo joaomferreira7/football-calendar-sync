@@ -170,3 +170,64 @@ def test_build_event_body_falls_back_to_default_color_when_missing():
     body = sync.build_event_body(match)
 
     assert body["colorId"] == "1"
+
+
+def test_fetch_matches_dedupes_match_between_two_followed_teams(monkeypatch):
+    # Sporting vs Manchester United aparece nas páginas de ambas as equipas
+    # com o mesmo id; deve ficar só uma vez, com a cor da primeira em TEAMS.
+    monkeypatch.setattr(sync, "TEAMS", [
+        {"nome": "Sporting", "url": "u1", "colorId": "2"},
+        {"nome": "Manchester United", "url": "u2", "colorId": "6"},
+    ])
+    pages = {
+        "u1": [make_match("zz-1", "2026-11-04T20:00:00+00:00", away="Manchester United", color_id="2"),
+               make_match("zz-2", "2026-11-08T18:00:00+00:00", color_id="2")],
+        "u2": [make_match("zz-1", "2026-11-04T20:00:00+00:00", away="Manchester United", color_id="6"),
+               make_match("zz-3", "2026-11-09T16:30:00+00:00", home="Manchester United",
+                          away="Liverpool", color_id="6")],
+    }
+    monkeypatch.setattr(sync.zerozero_scraper, "fetch_team_matches",
+                        lambda nome, url, color_id: pages[url])
+
+    matches, failed = sync.fetch_matches()
+
+    assert [m["id"] for m in matches] == ["zz-1", "zz-2", "zz-3"]
+    assert matches[0]["colorId"] == "2"
+    assert failed == set()
+
+
+def test_fetch_matches_reports_failed_team_and_keeps_the_others(monkeypatch):
+    monkeypatch.setattr(sync, "TEAMS", [
+        {"nome": "Sporting", "url": "u1", "colorId": "2"},
+        {"nome": "FC Penafiel", "url": "u2", "colorId": "11"},
+    ])
+
+    def fake_fetch(nome, url, color_id):
+        if url == "u2":
+            raise sync.requests.exceptions.ReadTimeout("timed out")
+        return [make_match("zz-1", "2026-11-08T18:00:00+00:00", color_id="2")]
+
+    monkeypatch.setattr(sync.zerozero_scraper, "fetch_team_matches", fake_fetch)
+
+    matches, failed = sync.fetch_matches()
+
+    assert [m["id"] for m in matches] == ["zz-1"]
+    assert failed == {"FC Penafiel"}
+
+
+def test_does_not_delete_events_of_team_whose_scraping_failed():
+    service = MagicMock()
+    state = {
+        "zz-1": {"date": "2026-11-08T18:00:00+00:00", "event_id": "evt-sp",
+                 "home": "Sporting", "away": "SL Benfica", "competition": "zz-Liga"},
+        "zz-2": {"date": "2026-11-09T15:00:00+00:00", "event_id": "evt-pf",
+                 "home": "Leixões", "away": "FC Penafiel", "competition": "zz-Liga 2"},
+    }
+
+    # Só vieram jogos de outras equipas: o Sporting (que não falhou) perdeu o
+    # zz-1 e deve ser removido; o Penafiel falhou, por isso o zz-2 fica.
+    result = sync.sync([], state, service, failed_teams={"FC Penafiel"})
+
+    service.events().delete.assert_called_once_with(calendarId=sync.CALENDAR_ID, eventId="evt-sp")
+    assert "zz-1" not in result
+    assert result["zz-2"]["event_id"] == "evt-pf"
