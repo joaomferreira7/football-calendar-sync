@@ -244,9 +244,8 @@ Cria um calendário dedicado no Google Calendar, partilha-o com a service accoun
 CALENDAR_ID = "c_abc123xyz@group.calendar.google.com"
 ```
 
-Atualmente os eventos vão para o calendário **Família** do Google Family, para aparecerem
-a todos os membros da família. O ID está em Definições → Família → "Integrar calendário",
-e a service account tem de estar em "Partilhar com pessoas específicas" com "Fazer
+Atualmente os eventos vão para um calendário dedicado aos jogos. O ID está em
+Definições → (o calendário) → "Integrar calendário", e a service account tem de estar em "Partilhar com pessoas específicas" com "Fazer
 alterações aos eventos".
 
 Ao mudar `CALENDAR_ID`, os eventos que já existem **não são duplicados**:

@@ -93,12 +93,12 @@ STATE_FILE = "fixtures_state.json"
 # teu calendário pessoal. Usa o ID do calendário que partilhaste (Fase 2.4):
 # para um Google Calendar pessoal, o ID é o teu próprio email da Google.
 #
-# Calendário "Família" do Google Family: os eventos aqui aparecem a todos os
-# membros da família. A Service Account tem de ter acesso a ele ("Fazer
-# alterações aos eventos" nas definições de partilha do calendário).
-CALENDAR_ID = "family05795068960704501828@group.calendar.google.com"
+# Calendário dedicado aos jogos, partilhado com quem os quiser ver. A Service
+# Account tem de ter acesso a ele ("Fazer alterações aos eventos" nas
+# definições de partilha do calendário).
+CALENDAR_ID = "f57dd5472060d1c49d2d2d7fa5e0941fbf5995c9ed266429bb7e7f60f8655b64@group.calendar.google.com"
 
-# Calendário onde os eventos eram criados antes de passarem para o Família.
+# Calendário onde os eventos eram criados antes de passarem para CALENDAR_ID.
 # Entradas do fixtures_state.json sem "calendar_id" estão neste calendário e
 # são movidas para CALENDAR_ID por migrate_calendar() na próxima execução.
 LEGACY_CALENDAR_ID = "joaof89036@gmail.com"

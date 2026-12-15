@@ -233,7 +233,7 @@ def test_does_not_delete_events_of_team_whose_scraping_failed():
     assert result["zz-2"]["event_id"] == "evt-pf"
 
 
-def test_new_events_are_created_in_family_calendar_and_recorded_in_state():
+def test_new_events_are_created_in_target_calendar_and_recorded_in_state():
     service = make_service(insert_id="evt_123")
 
     state = sync.sync([make_match("m1", "2026-03-22T21:15:00Z")], {}, service)
@@ -242,7 +242,7 @@ def test_new_events_are_created_in_family_calendar_and_recorded_in_state():
     assert state["m1"]["calendar_id"] == sync.CALENDAR_ID
 
 
-def test_migrates_legacy_events_to_family_calendar_without_recreating():
+def test_migrates_legacy_events_to_target_calendar_without_recreating():
     service = make_service()
     matches = [make_match("m1", "2026-03-22T21:15:00Z")]
     state = {"m1": {"date": "2026-03-22T21:15:00Z", "colorId": "10", "event_id": "evt_old",
@@ -257,7 +257,7 @@ def test_migrates_legacy_events_to_family_calendar_without_recreating():
     assert state["m1"]["calendar_id"] == sync.CALENDAR_ID
 
 
-def test_does_not_move_events_already_in_family_calendar():
+def test_does_not_move_events_already_in_target_calendar():
     service = make_service()
     matches = [make_match("m1", "2026-03-22T21:15:00Z")]
     state = {"m1": {"calendar_id": sync.CALENDAR_ID, "date": "2026-03-22T21:15:00Z",
@@ -270,7 +270,7 @@ def test_does_not_move_events_already_in_family_calendar():
 
 
 def test_failed_move_leaves_event_untouched_for_next_run():
-    # Ex: Service Account ainda sem acesso ao calendário Família (403).
+    # Ex: Service Account ainda sem acesso ao calendário de destino (403).
     service = make_service()
     service.events.return_value.move.return_value.execute.side_effect = http_error(403)
     matches = [make_match("m1", "2026-04-01T20:00:00Z")]  # data mudou
@@ -288,7 +288,7 @@ def test_failed_move_leaves_event_untouched_for_next_run():
     assert "m2" in result
 
 
-def test_event_missing_from_legacy_calendar_is_recreated_in_family_calendar():
+def test_event_missing_from_legacy_calendar_is_recreated_in_target_calendar():
     service = make_service(insert_id="evt_new")
     service.events.return_value.move.return_value.execute.side_effect = http_error(404)
     matches = [make_match("m1", "2026-03-22T21:15:00Z")]
