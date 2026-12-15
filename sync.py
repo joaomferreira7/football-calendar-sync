@@ -312,7 +312,8 @@ def check_calendar_access(service):
 def migrate_calendar(state: dict, service) -> set:
     """Move para CALENDAR_ID os eventos que estão noutro calendário (ex:
     depois de mudar CALENDAR_ID). events.move mantém o event_id, por isso
-    não há duplicados nem eventos recriados.
+    não há duplicados nem eventos recriados; a cor perde-se no move e é
+    reaplicada a seguir.
 
     Devolve os ids de jogo que não foi possível mover nesta execução: sync()
     deixa-os em paz (atualizar/apagar em CALENDAR_ID daria 404 e levaria a
@@ -329,6 +330,13 @@ def migrate_calendar(state: dict, service) -> set:
                 calendarId=source, eventId=entry["event_id"], destination=CALENDAR_ID
             ).execute()
             entry["calendar_id"] = CALENDAR_ID
+            # O move perde o colorId do evento (fica com a cor do calendário
+            # de destino), por isso volta a aplicar-se a cor da equipa.
+            if entry.get("colorId"):
+                service.events().patch(
+                    calendarId=CALENDAR_ID, eventId=entry["event_id"],
+                    body={"colorId": entry["colorId"]},
+                ).execute()
             log.info("📦 MOVIDO   match_id=%s event_id=%s → %s", mid, entry["event_id"], CALENDAR_ID)
         except HttpError as e:
             if e.resp.status in (404, 410):

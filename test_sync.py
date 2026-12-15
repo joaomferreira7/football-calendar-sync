@@ -255,6 +255,9 @@ def test_migrates_legacy_events_to_target_calendar_without_recreating():
     service.events.return_value.insert.assert_not_called()
     assert state["m1"]["event_id"] == "evt_old"
     assert state["m1"]["calendar_id"] == sync.CALENDAR_ID
+    # o move perde a cor, por isso tem de ser reaplicada
+    service.events.return_value.patch.assert_called_once_with(
+        calendarId=sync.CALENDAR_ID, eventId="evt_old", body={"colorId": "10"})
 
 
 def test_does_not_move_events_already_in_target_calendar():
