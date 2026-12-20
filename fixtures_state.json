@@ -170,15 +170,6 @@
     "colorId": "11",
     "calendar_id": "f57dd5472060d1c49d2d2d7fa5e0941fbf5995c9ed266429bb7e7f60f8655b64@group.calendar.google.com"
   },
-  "zz-12278515": {
-    "date": "2026-12-20T11:00:00+00:00",
-    "event_id": "f52clvv6mgqunt5vjnso87t32k",
-    "home": "FC Vizela",
-    "away": "FC Penafiel",
-    "competition": "zz-Liga Portugal 2 Meu Super 26/27",
-    "colorId": "11",
-    "calendar_id": "f57dd5472060d1c49d2d2d7fa5e0941fbf5995c9ed266429bb7e7f60f8655b64@group.calendar.google.com"
-  },
   "zz-12278336": {
     "date": "2027-05-16T00:00:00+01:00",
     "event_id": "8s6h7fjq98muddp01b2pbvtkb0",
@@ -609,15 +600,6 @@
     "event_id": "m9u7e9vlg454f061rl3i9kde00",
     "home": "Manchester United",
     "away": "Nottingham Forest",
-    "competition": "zz-Premier League 26/27"
-  },
-  "zz-12253257": {
-    "calendar_id": "f57dd5472060d1c49d2d2d7fa5e0941fbf5995c9ed266429bb7e7f60f8655b64@group.calendar.google.com",
-    "date": "2026-12-20T16:30:00+00:00",
-    "colorId": "6",
-    "event_id": "1mo2pt2qh1m71et07ms9kq5qhs",
-    "home": "Arsenal",
-    "away": "Manchester United",
     "competition": "zz-Premier League 26/27"
   }
 }
